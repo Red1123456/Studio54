@@ -1018,7 +1018,7 @@ function renderServices(){
       ${s.badge ? `<span class="service-card__badge">${s.badge}</span>` : ''}
       <div class="service-card__icon"><svg><use href="#${s.icon}"/></svg></div>
       <h3>${s.name}</h3>
-      <div class="service-card__price">${priceFmt(s.price)}<small>MXN</small></div>
+      <div class="service-card__price" data-price-for="${s.id}">${priceFmt(s.price)}<small>MXN</small></div>
       <p class="desc">${s.desc}</p>
       <a href="#agenda" class="service-card__cta" data-book="${s.id}">Reservar <svg><use href="#icon-arrow"/></svg></a>
     </div>
@@ -1345,6 +1345,21 @@ function renderHours(schedule){
   $('#footerHours').innerHTML = groups.map(g => esc(line(g, DAY_LABELS))).join('<br>');
 }
 
+// Los precios de las tarjetas de «Servicios» salen de Fluxsofy: si se cambian allá,
+// aquí se actualizan solos al cargar la página (se enlazan por nombre de servicio).
+// Si Fluxsofy no responde, se quedan los precios de CONFIG.services.
+function syncServicePrices(live){
+  const byName = new Map(live.map(s => [normalize(s.name), s]));
+  CONFIG.services.forEach(svc => {
+    const match = byName.get(normalize(svc.name));
+    if (!match || typeof match.price !== 'number') return;
+    svc.price = match.price;
+    $$(`[data-price-for="${svc.id}"]`).forEach(el => {
+      el.firstChild.textContent = priceFmt(svc.price);
+    });
+  });
+}
+
 async function initBooking(){
   renderServicePicker();
   renderDays();
@@ -1360,6 +1375,7 @@ async function initBooking(){
     booking.team = profile.team;
     booking.barberId = booking.team.length ? booking.team[0].id : ''; // se reserva siempre con un barbero
     if (profile.schedule) renderHours(profile.schedule);
+    syncServicePrices(profile.services);
     if (!booking.services.length) throw new Error('Por ahora no hay servicios disponibles en línea.');
     booking.serviceId = booking.services[0].id;
   } catch (error){
