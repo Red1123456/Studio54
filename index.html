@@ -969,7 +969,13 @@ const CONFIG = {
     { id:'barba', icon:'icon-droplet', name:'Barba', price:250, desc:'Perfilado, contorno y diseño de barba con navaja.' },
     { id:'bigote', icon:'icon-comb', name:'Bigote', price:50, desc:'Recorte y perfilado de bigote a detalle.' },
     { id:'ceja', icon:'icon-star-badge', name:'Ceja', price:50, desc:'Limpieza y perfilado de ceja para un acabado definido.' },
+    { id:'corte-escolar', icon:'icon-scissors', name:'Corte escolar', price:150, desc:'Corte limpio y ordenado, ideal para estudiantes.' },
+    { id:'corte-ceja', icon:'icon-star-badge', name:'Corte y ceja', price:350, desc:'Corte a tijera y máquina con perfilado de ceja incluido.' },
+    { id:'corte-barba-perfilado', icon:'icon-razor', name:'Corte y Barba (perfilado)', price:400, desc:'Corte de precisión y perfilado de barba con navaja.' },
   ],
+  // Esta lista es el catálogo de textos e íconos: en la página solo se muestran los
+  // servicios que existan en Fluxsofy (con su precio). Un servicio nuevo de Fluxsofy
+  // que no esté aquí aparece con un texto genérico.
   // La agenda lee las horas libres reales de Fluxsofy y guarda ahí la cita.
   // slug = el enlace de reservas del negocio en Fluxsofy (Ajustes → Reservas en línea),
   // por ejemplo "studio54" si el enlace es fluxsofy.com/r/studio54.
@@ -1349,15 +1355,23 @@ function renderHours(schedule){
 // aquí se actualizan solos al cargar la página (se enlazan por nombre de servicio).
 // Si Fluxsofy no responde, se quedan los precios de CONFIG.services.
 function syncServicePrices(live){
-  const byName = new Map(live.map(s => [normalize(s.name), s]));
-  CONFIG.services.forEach(svc => {
-    const match = byName.get(normalize(svc.name));
-    if (!match || typeof match.price !== 'number') return;
-    svc.price = match.price;
-    $$(`[data-price-for="${svc.id}"]`).forEach(el => {
-      el.firstChild.textContent = priceFmt(svc.price);
-    });
+  if (!live || !live.length) return;
+  const catalog = new Map(CONFIG.services.map(s => [normalize(s.name), s]));
+  const order = CONFIG.services.map(s => normalize(s.name));
+  const rank = (s) => { const i = order.indexOf(normalize(s.name)); return i === -1 ? order.length : i; };
+  CONFIG.services = live.slice().sort((a, b) => rank(a) - rank(b)).map((s, i) => {
+    const known = catalog.get(normalize(s.name)) || {};
+    return {
+      id: known.id || 'fx-' + s.id,
+      icon: known.icon || 'icon-scissors',
+      name: s.name,
+      price: s.price,
+      badge: known.badge,
+      desc: known.desc || 'Servicio profesional de barbería con el sello Studio 54.',
+    };
   });
+  renderServices();
+  observeReveals();
 }
 
 async function initBooking(){
